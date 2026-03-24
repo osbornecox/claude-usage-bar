@@ -80,7 +80,7 @@
     "ui"
   ],
   "scripts": {
-    "package": "vsce package --allow-missing-repository",
+    "package": "vsce package",
     "publish": "vsce publish"
   },
   "devDependencies": {

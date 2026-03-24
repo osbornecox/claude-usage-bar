@@ -1,37 +1,43 @@
 # Claude Usage Bar
 
-Real-time Claude Code token usage in your VSCode status bar.
+> Real-time Claude Code token usage in your VSCode status bar.
 
-![Screenshot](images/screenshot.png)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-## What it shows
+<!-- TODO: add screenshot/demo gif -->
+<!-- ![Claude Usage Bar in action](images/demo.gif) -->
 
-- **Session usage** — how much of your 5-hour rate limit block you've used
-- **Weekly usage** — 7-day rolling usage across all models
-- **Context window** — how full Claude's memory is
-- **Active model** — Opus 4.6, Sonnet 4.5, etc.
-- **Color alerts** — yellow at 70%, red at 90%
+## Features
 
-Updates every 30 seconds. Click the status bar item to force refresh.
+- **Session usage** - percentage of your 5-hour rate limit block used
+- **Weekly usage** - 7-day rolling usage across all models
+- **Context window** - how full Claude's context is
+- **Active model** - Opus, Sonnet, Haiku
+- **Color alerts** - yellow at 70%, red at 90% usage
+- **Click to refresh** - instant manual update
+
+Updates automatically every 30 seconds. No API keys required - uses your existing Claude Code credentials.
 
 ## Prerequisites
 
-This extension is a VSCode wrapper for [claude-pulse](https://github.com/NoobyGains/claude-pulse). Install it first:
+This extension requires [claude-pulse](https://github.com/NoobyGains/claude-pulse) (the script that reads Claude Code usage data):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/NoobyGains/claude-pulse/main/install.sh | sh
 ```
 
 You also need:
-- Python 3.9+ (auto-detected)
-- Claude Code CLI installed and authenticated
 
-## Install
+- [Python 3.9+](https://www.python.org/downloads/) (auto-detected)
+- [Claude Code](https://docs.anthropic.com/en/docs/claude-code) installed and authenticated
 
-### From VSIX (pre-release)
+## Installation
+
+### From VSIX
+
+Download the latest `.vsix` from [Releases](https://github.com/olegische/claude-usage-bar/releases), then:
 
 ```bash
-# Download the .vsix from Releases, then:
 code --install-extension claude-usage-bar-0.1.0.vsix
 ```
 
@@ -41,28 +47,44 @@ code --install-extension claude-usage-bar-0.1.0.vsix
 git clone https://github.com/olegische/claude-usage-bar.git
 cd claude-usage-bar
 npm install
-npx vsce package --allow-missing-repository
+npm run package
 code --install-extension claude-usage-bar-0.1.0.vsix
 ```
 
-## Settings
+## Configuration
+
+Open **Settings** and search for "Claude Usage Bar":
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `claudeUsageBar.refreshInterval` | `30` | Refresh interval in seconds (10–300) |
+| `claudeUsageBar.refreshInterval` | `30` | Refresh interval in seconds (10-300) |
 | `claudeUsageBar.alignment` | `left` | Status bar position: `left` or `right` |
-| `claudeUsageBar.pythonPath` | auto | Path to Python 3 binary |
-| `claudeUsageBar.scriptPath` | auto | Path to `claude_status.py` |
+| `claudeUsageBar.pythonPath` | auto | Custom path to Python 3 binary |
+| `claudeUsageBar.scriptPath` | auto | Custom path to `claude_status.py` |
 
 ## How it works
 
-1. Extension starts when VSCode finishes loading
-2. Finds `claude_status.py` (installed by claude-pulse) and Python 3
-3. Runs the script every N seconds, parses ANSI output into clean text
-4. Displays result in the status bar with color-coded alerts
+1. On startup, the extension locates `claude_status.py` (installed by claude-pulse) and a Python 3 interpreter
+2. Every 30 seconds, it runs the script and captures its output
+3. ANSI colors and progress-bar characters are stripped, leaving clean text
+4. The result is displayed in the status bar with color-coded alerts
 
-The script reads usage data from Anthropic's OAuth API using your existing Claude Code credentials. No API keys needed.
+The underlying script fetches usage data from Anthropic's OAuth API using your existing Claude Code session. No additional authentication is needed.
+
+## Troubleshooting
+
+**"claude-pulse not installed"** - Run the install command from [Prerequisites](#prerequisites).
+
+**"Python 3 not found"** - Install Python 3 or set `claudeUsageBar.pythonPath` in settings to your Python binary path.
+
+**"script error"** - Hover over the status bar item to see the error details. Common causes:
+- Claude Code CLI not authenticated (run `claude` in terminal first)
+- Outdated claude-pulse version (run the install command again to update)
+
+## Credits
+
+Powered by [claude-pulse](https://github.com/NoobyGains/claude-pulse) by [@NoobyGains](https://github.com/NoobyGains).
 
 ## License
 
-MIT
+[MIT](LICENSE)

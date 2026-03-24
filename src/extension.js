@@ -1,5 +1,5 @@
 const vscode = require("vscode");
-const { exec } = require("child_process");
+const { exec, execFile } = require("child_process");
 const { existsSync } = require("fs");
 const path = require("path");
 const os = require("os");
@@ -9,7 +9,7 @@ const SCRIPT_LOCATIONS = [
   path.join(os.homedir(), ".claude-pulse", "claude_status.py"),
 ];
 
-const PYTHON_LOCATIONS =
+const PYTHON_CANDIDATES =
   process.platform === "win32"
     ? ["python3", "python", "py"]
     : [
@@ -19,8 +19,40 @@ const PYTHON_LOCATIONS =
         "python3",
       ];
 
-let statusItem;
-let timer;
+// Strip ANSI escape sequences from terminal output.
+function stripAnsi(str) {
+  return str.replace(
+    /[\u001B\u009B][#();?[]*(?:\d{1,4}(?:;\d{0,4})*)?[\d<=>A-ORZcf-nqry]/g,
+    ""
+  );
+}
+
+// Remove progress-bar glyphs (box-drawing, block elements, symbols, emoji)
+// so only human-readable text remains.
+function cleanBarChars(str) {
+  return str
+    .replace(
+      /[\u2500-\u257F\u2580-\u259F\u25A0-\u25FF\u2B1A-\u2B55\u23F9-\u23FA\u2B1B-\u2B1C\u2764]/g,
+      ""
+    )
+    .replace(
+      /[\u{1F534}\u{1F535}\u{1F7E0}-\u{1F7EB}\u{1F532}\u{1F533}\u{26AA}\u{26AB}\u{2B24}]/gu,
+      ""
+    )
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Return a ThemeColor based on the highest percentage found in text.
+function getColor(text) {
+  const pcts = [...text.matchAll(/(\d+)%/g)].map((m) => parseInt(m[1], 10));
+  const maxPct = pcts.length > 0 ? Math.max(...pcts) : 0;
+  if (maxPct >= 90)
+    return new vscode.ThemeColor("statusBarItem.errorForeground");
+  if (maxPct >= 70)
+    return new vscode.ThemeColor("statusBarItem.warningForeground");
+  return undefined;
+}
 
 function findScript() {
   const config = vscode.workspace.getConfiguration("claudeUsageBar");
@@ -40,65 +72,50 @@ function findPython(callback) {
 
   let idx = 0;
   function tryNext() {
-    if (idx >= PYTHON_LOCATIONS.length) return callback(null);
-    const py = PYTHON_LOCATIONS[idx++];
-    exec(`"${py}" --version`, { timeout: 5000 }, (err) => {
-      if (!err) return callback(py);
+    if (idx >= PYTHON_CANDIDATES.length) return callback(null);
+    const candidate = PYTHON_CANDIDATES[idx++];
+    exec(`"${candidate}" --version`, { timeout: 5000 }, (err) => {
+      if (!err) return callback(candidate);
       tryNext();
     });
   }
   tryNext();
 }
 
-function stripAnsi(str) {
-  return str.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, "");
-}
-
-function cleanBarChars(str) {
-  return str
-    .replace(
-      /[━─═▀▄█░▓▒■□◆◇●○╸╺┃│╋┅┉▪▫⬤◯★☆⬥◈⬡⬢⏹⏺⬛⬜]/g,
-      ""
-    )
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function getColor(text) {
-  const pcts = [...text.matchAll(/(\d+)%/g)].map((m) => parseInt(m[1], 10));
-  const maxPct = pcts.length > 0 ? Math.max(...pcts) : 0;
-  if (maxPct >= 90) return new vscode.ThemeColor("statusBarItem.errorForeground");
-  if (maxPct >= 70) return new vscode.ThemeColor("statusBarItem.warningForeground");
-  return undefined;
-}
+let statusItem;
+let timer;
 
 function update(pythonPath, scriptPath) {
-  const cmd = `echo "{}" | "${pythonPath}" "${scriptPath}"`;
-  const env = {
-    HOME: os.homedir(),
-    PATH: process.platform === "win32"
-      ? process.env.PATH
-      : `/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:${process.env.PATH || ""}`,
-    TERM: "xterm-256color",
-  };
+  const env = Object.assign({}, process.env, { TERM: "xterm-256color" });
 
-  exec(cmd, { timeout: 15000, shell: true, env }, (err, stdout, stderr) => {
-    if (err) {
-      statusItem.text = "$(warning) Claude: script error";
-      statusItem.tooltip = `Error: ${(stderr || err.message || "unknown").substring(0, 200)}`;
-      return;
-    }
+  const child = execFile(
+    pythonPath,
+    [scriptPath],
+    { timeout: 15000, env },
+    (err, stdout, stderr) => {
+      if (err) {
+        statusItem.text = "$(warning) Claude: script error";
+        statusItem.tooltip =
+          "Error: " +
+          (stderr || err.message || "unknown error").replace(/\n/g, " ").substring(0, 200);
+        return;
+      }
 
-    const text = cleanBarChars(stripAnsi(stdout));
-    if (text) {
-      statusItem.text = "$(pulse) " + text;
-      statusItem.color = getColor(text);
-      statusItem.tooltip = "Claude Code Usage — click to refresh";
-    } else {
-      statusItem.text = "$(pulse) Claude: no data";
-      statusItem.tooltip = "No usage data available";
+      const text = cleanBarChars(stripAnsi(stdout));
+      if (text) {
+        statusItem.text = "$(pulse) " + text;
+        statusItem.color = getColor(text);
+        statusItem.tooltip = "Claude Code usage (click to refresh)";
+      } else {
+        statusItem.text = "$(pulse) Claude: no data";
+        statusItem.tooltip = "No usage data available yet";
+      }
     }
-  });
+  );
+
+  // Feed empty JSON on stdin so the script doesn't hang waiting for input.
+  child.stdin.write("{}");
+  child.stdin.end();
 }
 
 function activate(context) {
@@ -112,33 +129,45 @@ function activate(context) {
   statusItem = vscode.window.createStatusBarItem(alignment, 0);
   statusItem.command = "claudeUsageBar.refresh";
   statusItem.text = "$(loading~spin) Claude usage...";
-  statusItem.tooltip = "Claude Code Usage — loading...";
+  statusItem.tooltip = "Claude Code usage - loading...";
   statusItem.show();
   context.subscriptions.push(statusItem);
 
+  // Register the refresh command early so it never errors if invoked
+  // before Python/script detection completes.
+  const refreshCommand = vscode.commands.registerCommand(
+    "claudeUsageBar.refresh",
+    () => {
+      // Will be replaced once pythonPath/scriptPath are resolved.
+      statusItem.text = "$(loading~spin) Claude usage...";
+    }
+  );
+  context.subscriptions.push(refreshCommand);
+
   const scriptPath = findScript();
   if (!scriptPath) {
-    statusItem.text = "$(warning) Claude: claude-pulse not found";
+    statusItem.text = "$(warning) claude-pulse not installed";
     statusItem.tooltip =
-      "Install claude-pulse first: curl -fsSL https://raw.githubusercontent.com/NoobyGains/claude-pulse/main/install.sh | sh";
+      "Install claude-pulse: curl -fsSL https://raw.githubusercontent.com/NoobyGains/claude-pulse/main/install.sh | sh";
     return;
   }
 
   findPython((pythonPath) => {
     if (!pythonPath) {
-      statusItem.text = "$(warning) Claude: Python 3 not found";
-      statusItem.tooltip = "Install Python 3 or set claudeUsageBar.pythonPath in settings";
+      statusItem.text = "$(warning) Python 3 not found";
+      statusItem.tooltip =
+        "Install Python 3 or set claudeUsageBar.pythonPath in settings";
       return;
     }
 
     const doUpdate = () => update(pythonPath, scriptPath);
 
-    // Register refresh command
+    // Replace the placeholder refresh command with the real one.
+    refreshCommand.dispose();
     context.subscriptions.push(
       vscode.commands.registerCommand("claudeUsageBar.refresh", doUpdate)
     );
 
-    // First update after 1s, then on interval
     setTimeout(doUpdate, 1000);
     timer = setInterval(doUpdate, intervalMs);
     context.subscriptions.push({
@@ -150,7 +179,10 @@ function activate(context) {
 }
 
 function deactivate() {
-  if (timer) clearInterval(timer);
+  if (timer) {
+    clearInterval(timer);
+    timer = null;
+  }
 }
 
 module.exports = { activate, deactivate };
