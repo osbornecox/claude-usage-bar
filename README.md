@@ -4,8 +4,6 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-<!-- TODO: add screenshot/demo gif -->
-<!-- ![Claude Usage Bar in action](images/demo.gif) -->
 
 ## Features
 
