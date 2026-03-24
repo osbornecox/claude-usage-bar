@@ -1,0 +1,89 @@
+{
+  "name": "claude-usage-bar",
+  "displayName": "Claude Usage Bar",
+  "description": "Real-time Claude Code token usage in your VSCode status bar. Shows session %, weekly %, context window, and active model — powered by claude-pulse.",
+  "version": "0.1.0",
+  "publisher": "vibespace",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/olegische/claude-usage-bar"
+  },
+  "bugs": {
+    "url": "https://github.com/olegische/claude-usage-bar/issues"
+  },
+  "homepage": "https://github.com/olegische/claude-usage-bar#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "claude",
+    "claude-code",
+    "anthropic",
+    "token-usage",
+    "status-bar",
+    "monitoring",
+    "claude-pulse",
+    "ai",
+    "llm"
+  ],
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1a1a2e",
+    "theme": "dark"
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "claudeUsageBar.refresh",
+        "title": "Claude Usage: Refresh"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Usage Bar",
+      "properties": {
+        "claudeUsageBar.refreshInterval": {
+          "type": "number",
+          "default": 30,
+          "minimum": 10,
+          "maximum": 300,
+          "description": "Refresh interval in seconds"
+        },
+        "claudeUsageBar.alignment": {
+          "type": "string",
+          "default": "left",
+          "enum": ["left", "right"],
+          "description": "Status bar alignment"
+        },
+        "claudeUsageBar.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to Python 3 binary. Auto-detected if empty."
+        },
+        "claudeUsageBar.scriptPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to claude_status.py. Auto-detected if empty."
+        }
+      }
+    }
+  },
+  "extensionKind": [
+    "ui"
+  ],
+  "scripts": {
+    "package": "vsce package --allow-missing-repository",
+    "publish": "vsce publish"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^3.0.0"
+  }
+}
