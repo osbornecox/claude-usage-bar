@@ -7,12 +7,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/olegische/claude-usage-bar"
+    "url": "https://github.com/osbornecox/claude-usage-bar"
   },
   "bugs": {
-    "url": "https://github.com/olegische/claude-usage-bar/issues"
+    "url": "https://github.com/osbornecox/claude-usage-bar/issues"
   },
-  "homepage": "https://github.com/olegische/claude-usage-bar#readme",
+  "homepage": "https://github.com/osbornecox/claude-usage-bar#readme",
   "engines": {
     "vscode": "^1.85.0"
   },

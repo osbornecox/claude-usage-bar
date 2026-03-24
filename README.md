@@ -35,7 +35,7 @@ You also need:
 
 ### From VSIX
 
-Download the latest `.vsix` from [Releases](https://github.com/olegische/claude-usage-bar/releases), then:
+Download the latest `.vsix` from [Releases](https://github.com/osbornecox/claude-usage-bar/releases), then:
 
 ```bash
 code --install-extension claude-usage-bar-0.1.0.vsix
@@ -44,7 +44,7 @@ code --install-extension claude-usage-bar-0.1.0.vsix
 ### From source
 
 ```bash
-git clone https://github.com/olegische/claude-usage-bar.git
+git clone https://github.com/osbornecox/claude-usage-bar.git
 cd claude-usage-bar
 npm install
 npm run package
