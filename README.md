@@ -7,14 +7,15 @@
 
 ## Features
 
-- **Session usage** - percentage of your 5-hour rate limit block used
-- **Weekly usage** - 7-day rolling usage across all models
-- **Context window** - how full Claude's context is
-- **Active model** - Opus, Sonnet, Haiku
-- **Color alerts** - yellow at 70%, red at 90% usage
-- **Click to refresh** - instant manual update
+- **Session usage** — percentage of your 5-hour rate limit block used
+- **Weekly usage** — 7-day rolling usage across all models
+- **Active model** — Opus, Sonnet, Haiku
+- **Time since update** — shows how stale the displayed data is
+- **Color alerts** — yellow at 70%, red at 90% usage
+- **Click to refresh** — instant manual update
+- **Error resilience** — falls back to last known good data on API errors (429, network issues)
 
-Updates automatically every 30 seconds. No API keys required - uses your existing Claude Code credentials.
+Updates automatically every 60 seconds. No API keys required — uses your existing Claude Code credentials.
 
 ## Prerequisites
 
@@ -55,7 +56,7 @@ Open **Settings** and search for "Claude Usage Bar":
 
 | Setting | Default | Description |
 |---------|---------|-------------|
-| `claudeUsageBar.refreshInterval` | `30` | Refresh interval in seconds (10-300) |
+| `claudeUsageBar.refreshInterval` | `60` | Refresh interval in seconds (30-300) |
 | `claudeUsageBar.alignment` | `left` | Status bar position: `left` or `right` |
 | `claudeUsageBar.pythonPath` | auto | Custom path to Python 3 binary |
 | `claudeUsageBar.scriptPath` | auto | Custom path to `claude_status.py` |
@@ -63,9 +64,10 @@ Open **Settings** and search for "Claude Usage Bar":
 ## How it works
 
 1. On startup, the extension locates `claude_status.py` (installed by claude-pulse) and a Python 3 interpreter
-2. Every 30 seconds, it runs the script and captures its output
-3. ANSI colors and progress-bar characters are stripped, leaving clean text
-4. The result is displayed in the status bar with color-coded alerts
+2. Every 60 seconds, it runs the script and captures its output
+3. ANSI colors, progress-bar characters, context window, and update indicators are stripped
+4. The result is displayed in the status bar with color-coded alerts and a freshness timer
+5. On API errors (429 rate limit, network issues), the last successful data is shown instead
 
 The underlying script fetches usage data from Anthropic's OAuth API using your existing Claude Code session. No additional authentication is needed.
 

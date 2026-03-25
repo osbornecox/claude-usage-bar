@@ -43,6 +43,26 @@ function cleanBarChars(str) {
     .trim();
 }
 
+// Remove unwanted segments: Context and update indicators.
+function stripSegments(str) {
+  return str
+    .replace(/\|\s*C(ontext)?\s[^|]*/gi, "")
+    .replace(/C(ontext)?\s+\d+(\.\d+)?%\s*(\|\s*)?/gi, "")
+    .replace(/\u2191\s*Claude\s*(Update)?/gi, "")
+    .replace(/\s*\|\s*$/, "")
+    .replace(/^\s*\|\s*/, "")
+    .replace(/\|\s*\|/g, "|")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Format elapsed seconds into a short human-readable string.
+function formatAge(seconds) {
+  if (seconds < 60) return `${Math.floor(seconds)}s`;
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m`;
+  return `${Math.floor(seconds / 3600)}h`;
+}
+
 // Return a ThemeColor based on the highest percentage found in text.
 function getColor(text) {
   const pcts = [...text.matchAll(/(\d+)%/g)].map((m) => parseInt(m[1], 10));
@@ -84,8 +104,38 @@ function findPython(callback) {
 
 let statusItem;
 let timer;
+let ageTimer;
+let updating = false;
+let lastGoodText = "";
+let lastUpdateTime = 0;
+
+// Refresh the age suffix on the status bar without re-running the script.
+function refreshAge() {
+  if (!lastGoodText || !lastUpdateTime) return;
+  const age = (Date.now() - lastUpdateTime) / 1000;
+  const display = `${lastGoodText} | ${formatAge(age)}`;
+  statusItem.text = "$(pulse) " + display;
+  statusItem.color = getColor(lastGoodText);
+}
+
+function applyText(raw) {
+  const stripped = stripSegments(raw);
+  if (stripped) {
+    lastGoodText = stripped;
+    lastUpdateTime = Date.now();
+    refreshAge();
+    statusItem.tooltip = "Claude Code usage (click to refresh)";
+  } else {
+    statusItem.text = "$(pulse) Claude: no data";
+    statusItem.tooltip = "No usage data available yet";
+  }
+}
 
 function update(pythonPath, scriptPath) {
+  // Prevent overlapping invocations that can trigger 429 rate-limit errors.
+  if (updating) return;
+  updating = true;
+
   const env = Object.assign({}, process.env, { TERM: "xterm-256color" });
 
   const child = execFile(
@@ -93,7 +143,14 @@ function update(pythonPath, scriptPath) {
     [scriptPath],
     { timeout: 15000, env },
     (err, stdout, stderr) => {
+      updating = false;
+
       if (err) {
+        // Fallback to last known good data on error (including 429).
+        if (lastGoodText) {
+          refreshAge();
+          return;
+        }
         statusItem.text = "$(warning) Claude: script error";
         statusItem.tooltip =
           "Error: " +
@@ -102,14 +159,14 @@ function update(pythonPath, scriptPath) {
       }
 
       const text = cleanBarChars(stripAnsi(stdout));
-      if (text) {
-        statusItem.text = "$(pulse) " + text;
-        statusItem.color = getColor(text);
-        statusItem.tooltip = "Claude Code usage (click to refresh)";
-      } else {
-        statusItem.text = "$(pulse) Claude: no data";
-        statusItem.tooltip = "No usage data available yet";
+      // If the script returned an error line, fall back to cached data.
+      if (!text || /API error|error|unavailable/i.test(text)) {
+        if (lastGoodText) {
+          refreshAge();
+          return;
+        }
       }
+      applyText(text);
     }
   );
 
@@ -124,7 +181,7 @@ function activate(context) {
     config.get("alignment") === "right"
       ? vscode.StatusBarAlignment.Right
       : vscode.StatusBarAlignment.Left;
-  const intervalMs = (config.get("refreshInterval") || 30) * 1000;
+  const intervalMs = (config.get("refreshInterval") || 60) * 1000;
 
   statusItem = vscode.window.createStatusBarItem(alignment, 0);
   statusItem.command = "claudeUsageBar.refresh";
@@ -170,9 +227,14 @@ function activate(context) {
 
     setTimeout(doUpdate, 1000);
     timer = setInterval(doUpdate, intervalMs);
+
+    // Tick the age indicator every 10 seconds between real refreshes.
+    ageTimer = setInterval(refreshAge, 10000);
+
     context.subscriptions.push({
       dispose() {
         if (timer) clearInterval(timer);
+        if (ageTimer) clearInterval(ageTimer);
       },
     });
   });
@@ -182,6 +244,10 @@ function deactivate() {
   if (timer) {
     clearInterval(timer);
     timer = null;
+  }
+  if (ageTimer) {
+    clearInterval(ageTimer);
+    ageTimer = null;
   }
 }
 

@@ -52,10 +52,10 @@
       "properties": {
         "claudeUsageBar.refreshInterval": {
           "type": "number",
-          "default": 30,
-          "minimum": 10,
+          "default": 60,
+          "minimum": 30,
           "maximum": 300,
-          "description": "Refresh interval in seconds"
+          "description": "Refresh interval in seconds (must be >= cache TTL of 60s to avoid rate limits)"
         },
         "claudeUsageBar.alignment": {
           "type": "string",
